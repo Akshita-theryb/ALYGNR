@@ -10,6 +10,9 @@ class Settings(BaseSettings):
 
     PROJECT_NAME: str = "ALYGNR"
     API_V1_PREFIX: str = "/api/v1"
+    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/ALYGNR"
+    SEED_PASSWORD: str | None = None
+    MFA_CODE: str | None = None
 
 
 settings = Settings()

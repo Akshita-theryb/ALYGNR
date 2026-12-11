@@ -221,3 +221,28 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project: secrets
+.env.*
+!.env.sample
+*.pem
+*.key
+
+# Project: uploaded files and database dumps
+backend/uploads/
+*.dump
+dump*.sql
+
+# Project: frontend
+node_modules/
+.next/
+*.tsbuildinfo
+# The Python "lib/" rule above would also hide frontend source folders.
+!frontend/**/lib/
+
+# Project: editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
