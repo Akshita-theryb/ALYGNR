@@ -20,14 +20,12 @@ from app.services.auth_sessions import SessionTokens, start_session
 from app.services.exceptions import AccountLockedError, InvalidCredentialsError
 from app.services.workflow import get_foundation_progress
 
-# Checked when the email is unknown, so the reply takes as long as for a real user.
 _UNKNOWN_USER_HASH = hash_password("unknown-user")
 
 
 async def _get_user_for_update(
     session: AsyncSession, condition: ColumnElement[bool]
 ) -> User | None:
-    # The row lock makes parallel guesses count one by one.
     return await session.scalar(select(User).where(condition, User.is_active).with_for_update())
 
 
@@ -69,7 +67,6 @@ async def check_password(session: AsyncSession, email: str, password: str) -> st
     _check_lock(user)
     if not await asyncio.to_thread(verify_password, password, user.password_hash):
         await _record_failure(session, user, message)
-    # Failures are cleared only after the code, or the code could be guessed forever.
     await session.commit()
     return create_mfa_token(user.id)
 

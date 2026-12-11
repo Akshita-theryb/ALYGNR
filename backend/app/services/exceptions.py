@@ -12,3 +12,15 @@ class InvalidCredentialsError(Exception):
 
 class AccountLockedError(Exception):
     """Too many wrong attempts."""
+
+
+class InvalidInputError(Exception):
+    """The link or file cannot be used."""
+
+
+class FileTooLargeError(Exception):
+    """The file is over the size limit."""
+
+
+class NotFoundError(Exception):
+    """The record does not exist in this company."""

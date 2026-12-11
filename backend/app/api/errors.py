@@ -1,17 +1,24 @@
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import JSONResponse
+from starlette.requests import ClientDisconnect
 
 from app.services.exceptions import (
     AccountLockedError,
+    FileTooLargeError,
     InvalidCredentialsError,
+    InvalidInputError,
     NotAllowedError,
+    NotFoundError,
     WorkflowError,
 )
 
 STATUS_CODES = {
+    InvalidInputError: status.HTTP_400_BAD_REQUEST,
     InvalidCredentialsError: status.HTTP_401_UNAUTHORIZED,
     NotAllowedError: status.HTTP_403_FORBIDDEN,
+    NotFoundError: status.HTTP_404_NOT_FOUND,
     WorkflowError: status.HTTP_409_CONFLICT,
+    FileTooLargeError: 413,
     AccountLockedError: status.HTTP_429_TOO_MANY_REQUESTS,
 }
 
@@ -22,6 +29,12 @@ async def _handle_service_error(request: Request, error: Exception) -> JSONRespo
     return JSONResponse({"detail": str(error)}, status_code=status_code, headers=headers)
 
 
+async def _handle_disconnect(request: Request, error: Exception) -> Response:
+    """The user left during an upload, so nobody is there to read the answer."""
+    return Response(status_code=status.HTTP_400_BAD_REQUEST)
+
+
 def add_error_handlers(app: FastAPI) -> None:
     for error_type in STATUS_CODES:
         app.add_exception_handler(error_type, _handle_service_error)
+    app.add_exception_handler(ClientDisconnect, _handle_disconnect)

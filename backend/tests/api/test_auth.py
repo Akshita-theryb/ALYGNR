@@ -1,18 +1,16 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.security import create_access_token, hash_password
-from app.db.session import get_db
-from app.main import app
 from app.models import AuthSession
 from app.models.enums import UserRole
 from app.services.auth_sessions import REUSE_GRACE, start_session
 from app.services.workflow import start_or_resume_build
-from tests.db import add_user, add_workspace, needs_database, run_in_rollback
+from tests.api.client import run_api as run_api_at
+from tests.db import add_user, add_workspace, needs_database
 
 pytestmark = needs_database
 
@@ -20,22 +18,13 @@ PASSWORD = "correct-password"
 CODE = "123456"
 
 
+def run_api(scenario):
+    run_api_at("/auth", scenario)
+
+
 @pytest.fixture(autouse=True)
 def known_code(monkeypatch):
     monkeypatch.setattr(settings, "MFA_CODE", CODE)
-
-
-def run_api(scenario):
-    async def with_client(session):
-        app.dependency_overrides[get_db] = lambda: session
-        try:
-            transport = ASGITransport(app=app)
-            async with AsyncClient(transport=transport, base_url="https://test/api/v1/auth") as api:
-                await scenario(api, session)
-        finally:
-            app.dependency_overrides.clear()
-
-    run_in_rollback(with_client)
 
 
 async def add_admin(session):

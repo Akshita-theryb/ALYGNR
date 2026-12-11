@@ -47,7 +47,6 @@ async def start_or_resume_build(
         .values(workspace_id=workspace_id)
         .on_conflict_do_nothing(index_elements=[Foundation.workspace_id])
     )
-    # The lock stops two tabs from starting two builds.
     foundation = (
         await session.scalars(
             select(Foundation).where(Foundation.workspace_id == workspace_id).with_for_update()
@@ -68,6 +67,26 @@ async def start_or_resume_build(
     build = FoundationBuild(foundation_id=foundation.id, chat_session_id=chat.id)
     session.add(build)
     await session.flush()
+    return build
+
+
+async def lock_build_for_sources(
+    session: AsyncSession, workspace_id: uuid.UUID
+) -> FoundationBuild:
+    """Return the build, locked, if its links and files can still be changed."""
+    build = await session.scalar(
+        select(FoundationBuild)
+        .join(Foundation, Foundation.id == FoundationBuild.foundation_id)
+        .where(
+            Foundation.workspace_id == workspace_id,
+            FoundationBuild.status == BuildStatus.IN_PROGRESS,
+        )
+        .with_for_update(of=FoundationBuild)
+    )
+    if build is None:
+        raise WorkflowError("Start building the Foundation first.")
+    if build.current_step != BuildStep.SOURCES:
+        raise WorkflowError("Links and files can only be changed before the analysis.")
     return build
 
 
@@ -128,7 +147,6 @@ async def _add_question_progress(
             select(GuidedQuestion).where(GuidedQuestion.round_id == current_round.id)
         )
     ).all()
-    # Choices saved before "Submit" count, so nothing looks lost on return.
     filled = sum(
         bool(q.selected_options or q.note) or q.status == QuestionStatus.NOT_SURE
         for q in questions

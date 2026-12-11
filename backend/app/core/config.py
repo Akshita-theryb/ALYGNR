@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     COOKIE_SECURE: bool = True
     MAX_LOGIN_FAILURES: int = 5
     LOGIN_LOCK_MINUTES: int = 15
+    UPLOAD_DIR: Path = BASE_DIR / "uploads"
+    MAX_UPLOAD_MB: int = 200
+    MAX_SOURCES: int = 50
 
 
 settings = Settings()

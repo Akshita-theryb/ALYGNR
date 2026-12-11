@@ -16,7 +16,6 @@ from app.core.security import (
 from app.models import AuthSession, User
 from app.services.exceptions import InvalidCredentialsError
 
-# Two tabs can refresh at the same moment. The slower one is not treated as theft.
 REUSE_GRACE = timedelta(seconds=30)
 
 
@@ -90,7 +89,6 @@ async def refresh_session(session: AsyncSession, refresh_token: str) -> SessionT
         )
         if just_replaced:
             raise InvalidCredentialsError("This session was just refreshed. Please try again.")
-        # An old token came back, so it may be stolen. End the session for everyone.
         auth_session.revoked_at = now
         await session.commit()
         raise error
