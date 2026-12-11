@@ -24,3 +24,7 @@ class FileTooLargeError(Exception):
 
 class NotFoundError(Exception):
     """The record does not exist in this company."""
+
+
+class AIServiceError(Exception):
+    """The AI model could not give a usable answer."""

@@ -25,6 +25,16 @@ class Settings(BaseSettings):
     UPLOAD_DIR: Path = BASE_DIR / "uploads"
     MAX_UPLOAD_MB: int = 200
     MAX_SOURCES: int = 50
+    OLLAMA_URL: str = "http://localhost:11434"
+    OLLAMA_MODEL: str = "qwen3.6:latest"
+    OLLAMA_API_KEY: str | None = None
+    OLLAMA_TIMEOUT_SECONDS: int = 300
+    OLLAMA_TEMPERATURE: float = 0.2
+    OLLAMA_TOP_P: float = 0.9
+    OLLAMA_CONTEXT_TOKENS: int = 16384
+    OLLAMA_MAX_OUTPUT_TOKENS: int = 4096
+    OLLAMA_KEEP_ALIVE: str = "10m"
+    OLLAMA_THINK: bool = False
 
 
 settings = Settings()

@@ -20,7 +20,6 @@ router = APIRouter()
 REFRESH_COOKIE = "refresh_token"
 RefreshCookie = Annotated[str | None, Cookie(alias=REFRESH_COOKIE, include_in_schema=False)]
 
-# JavaScript cannot read this cookie, and browsers send it only to the auth endpoints.
 COOKIE_OPTIONS = {
     "path": f"{settings.API_V1_PREFIX}/auth",
     "httponly": True,

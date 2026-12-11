@@ -6,3 +6,4 @@ asyncpg
 alembic
 argon2-cffi
 pyjwt
+httpx

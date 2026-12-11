@@ -4,6 +4,7 @@ from starlette.requests import ClientDisconnect
 
 from app.services.exceptions import (
     AccountLockedError,
+    AIServiceError,
     FileTooLargeError,
     InvalidCredentialsError,
     InvalidInputError,
@@ -20,6 +21,7 @@ STATUS_CODES = {
     WorkflowError: status.HTTP_409_CONFLICT,
     FileTooLargeError: 413,
     AccountLockedError: status.HTTP_429_TOO_MANY_REQUESTS,
+    AIServiceError: status.HTTP_503_SERVICE_UNAVAILABLE,
 }
 
 
