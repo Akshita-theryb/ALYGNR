@@ -1,3 +1,4 @@
+from app.models.auth_session import AuthSession
 from app.models.chat import ChatMessage, ChatSession
 from app.models.contradiction import Contradiction
 from app.models.foundation import (
@@ -15,6 +16,7 @@ from app.models.user import User
 from app.models.workspace import Workspace
 
 __all__ = [
+    "AuthSession",
     "BusinessLine",
     "ChatMessage",
     "ChatSession",

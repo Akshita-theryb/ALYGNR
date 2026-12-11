@@ -4,3 +4,11 @@ class WorkflowError(Exception):
 
 class NotAllowedError(Exception):
     """The user's role does not allow the action."""
+
+
+class InvalidCredentialsError(Exception):
+    """The email, password, code or token is wrong."""
+
+
+class AccountLockedError(Exception):
+    """Too many wrong attempts."""

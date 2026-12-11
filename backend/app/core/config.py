@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -13,6 +14,14 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/ALYGNR"
     SEED_PASSWORD: str | None = None
     MFA_CODE: str | None = None
+    JWT_SECRET: str = Field(min_length=32)
+    MFA_TOKEN_MINUTES: int = 5
+    ACCESS_TOKEN_MINUTES: int = 15
+    REFRESH_TOKEN_DAYS: int = 7
+    SESSION_MAX_DAYS: int = 30
+    COOKIE_SECURE: bool = True
+    MAX_LOGIN_FAILURES: int = 5
+    LOGIN_LOCK_MINUTES: int = 15
 
 
 settings = Settings()

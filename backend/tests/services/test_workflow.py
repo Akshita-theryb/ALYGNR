@@ -1,62 +1,14 @@
-import asyncio
-import os
-import uuid
-
 import pytest
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from app.models import (
-    Foundation,
-    FoundationSection,
-    GuidedQuestion,
-    QuestionRound,
-    Role,
-    User,
-    UserWorkspaceRole,
-    Workspace,
-)
+from app.models import Foundation, FoundationSection, GuidedQuestion, QuestionRound
 from app.models.enums import BuildStep, FoundationStatus, SectionKey, UserRole
 from app.services.exceptions import NotAllowedError, WorkflowError
 from app.services.invitations import ensure_can_invite
 from app.services.workflow import get_foundation_progress, move_to_step, start_or_resume_build
+from tests.db import add_user, add_workspace, needs_database, run_in_rollback
 
-TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
-pytestmark = pytest.mark.skipif(
-    not TEST_DATABASE_URL, reason="Set TEST_DATABASE_URL to a migrated test database"
-)
-
-
-def run_in_rollback(scenario):
-    async def runner():
-        engine = create_async_engine(TEST_DATABASE_URL)
-        async with AsyncSession(engine, expire_on_commit=False) as session:
-            try:
-                await scenario(session)
-            finally:
-                await session.rollback()
-        await engine.dispose()
-
-    asyncio.run(runner())
-
-
-async def add_user(session, workspace, role_name):
-    user = User(
-        full_name="Test", email_id=f"{uuid.uuid4()}@example.com", password_hash="not-a-real-hash"
-    )
-    session.add(user)
-    await session.flush()
-    role_id = await session.scalar(select(Role.id).where(Role.name == role_name))
-    session.add(UserWorkspaceRole(user_id=user.id, workspace_id=workspace.id, role_id=role_id))
-    await session.flush()
-    return user
-
-
-async def add_workspace(session):
-    workspace = Workspace(name="Test")
-    session.add(workspace)
-    await session.flush()
-    return workspace
+pytestmark = needs_database
 
 
 def test_user_returns_to_the_question_round_they_left():

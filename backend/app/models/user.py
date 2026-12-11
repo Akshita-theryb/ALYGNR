@@ -16,4 +16,5 @@ class User(UUIDMixin, CreatedAtMixin, Base):
     mfa_enabled_at: Mapped[datetime | None]
     is_active: Mapped[bool] = mapped_column(server_default=true())
     fail_count: Mapped[int] = mapped_column(server_default="0")
+    locked_until: Mapped[datetime | None]
     last_login_at: Mapped[datetime | None]
