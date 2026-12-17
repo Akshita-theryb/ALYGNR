@@ -4,16 +4,14 @@ import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
-
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 
 from app.core.config import settings
+from app.core.constants import JWT_ALGORITHM, LOGIN_CODE_LENGTH, REFRESH_SECRET_BYTES
 
 _hasher = PasswordHasher()
-
-JWT_ALGORITHM = "HS256"
 
 
 def hash_password(password: str) -> str:
@@ -27,11 +25,13 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def verify_mfa_code(code: str) -> bool:
-    """Temporary: one shared code from .env, until codes are sent by email."""
-    if not settings.MFA_CODE:
-        return False
-    return hmac.compare_digest(code.encode(), settings.MFA_CODE.encode())
+def create_login_code() -> str:
+    return str(secrets.randbelow(10**LOGIN_CODE_LENGTH)).zfill(LOGIN_CODE_LENGTH)
+
+
+def hash_login_code(code: str) -> str:
+    """Keyed, so a leaked table cannot be checked against all million codes."""
+    return hmac.new(settings.JWT_SECRET.encode(), code.encode(), hashlib.sha256).hexdigest()
 
 
 def _encode(claims: dict[str, str], minutes: int) -> str:
@@ -56,13 +56,15 @@ def _decode(token: str, token_type: str, required: list[str]) -> dict[str, Any] 
     return claims if claims.get("type") == token_type else None
 
 
-def create_mfa_token(user_id: uuid.UUID) -> str:
-    return _encode({"sub": str(user_id), "type": "mfa"}, settings.MFA_TOKEN_MINUTES)
+def create_mfa_token(user_id: uuid.UUID, code_id: uuid.UUID) -> str:
+    claims = {"sub": str(user_id), "cid": str(code_id), "type": "mfa"}
+    return _encode(claims, settings.MFA_TOKEN_MINUTES)
 
 
-def read_mfa_token(token: str) -> uuid.UUID | None:
-    claims = _decode(token, "mfa", ["sub"])
-    return uuid.UUID(claims["sub"]) if claims else None
+def read_mfa_token(token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
+    """Return the user id and login code id."""
+    claims = _decode(token, "mfa", ["sub", "cid"])
+    return (uuid.UUID(claims["sub"]), uuid.UUID(claims["cid"])) if claims else None
 
 
 def create_access_token(user_id: uuid.UUID, session_id: uuid.UUID) -> str:
@@ -77,9 +79,8 @@ def read_access_token(token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
 
 
 def create_refresh_secret() -> str:
-    return secrets.token_urlsafe(32)
+    return secrets.token_urlsafe(REFRESH_SECRET_BYTES)
 
 
 def hash_refresh_secret(secret: str) -> str:
-    # The secret is long and random, so a fast hash is enough here.
     return hashlib.sha256(secret.encode()).hexdigest()

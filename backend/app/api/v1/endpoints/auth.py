@@ -1,23 +1,24 @@
 from typing import Annotated
-
 from fastapi import APIRouter, Cookie, Response, status
 
 from app.api.deps import CurrentUserDep, SessionDep
 from app.core.config import settings
+from app.core.constants import REFRESH_COOKIE
 from app.schemas.auth import (
     AccessToken,
     CurrentUser,
     LoginRequest,
     MfaRequired,
+    ResendCodeRequest,
     VerifyCodeRequest,
 )
 from app.services import auth, auth_sessions
 from app.services.auth_sessions import SessionTokens
+from app.services.login_codes import CodeSent
 from app.services.exceptions import InvalidCredentialsError
 
 router = APIRouter()
 
-REFRESH_COOKIE = "refresh_token"
 RefreshCookie = Annotated[str | None, Cookie(alias=REFRESH_COOKIE, include_in_schema=False)]
 
 COOKIE_OPTIONS = {
@@ -29,26 +30,41 @@ COOKIE_OPTIONS = {
 
 
 def _send_tokens(response: Response, tokens: SessionTokens) -> AccessToken:
-    response.set_cookie(
-        REFRESH_COOKIE, tokens.refresh_token, expires=tokens.refresh_expires_at, **COOKIE_OPTIONS
-    )
+    """Without Remember me the cookie has no expiry date, so the browser drops it on close."""
+    expires = tokens.refresh_expires_at if tokens.remember_me else None
+    response.set_cookie(REFRESH_COOKIE, tokens.refresh_token, expires=expires, **COOKIE_OPTIONS)
     response.headers["Cache-Control"] = "no-store"
     return AccessToken(
         access_token=tokens.access_token, expires_in=settings.ACCESS_TOKEN_MINUTES * 60
     )
 
 
+def _code_step(sent: CodeSent) -> MfaRequired:
+    """The code is in the response only until it is sent by email."""
+    return MfaRequired(
+        mfa_token=sent.mfa_token,
+        expires_in=settings.MFA_TOKEN_MINUTES * 60,
+        resend_in=settings.RESEND_CODE_SECONDS,
+        code=sent.code if settings.SHOW_LOGIN_CODE else None,
+    )
+
+
 @router.post("/login")
 async def login(body: LoginRequest, session: SessionDep) -> MfaRequired:
-    token = await auth.check_password(session, body.email, body.password)
-    return MfaRequired(mfa_token=token, expires_in=settings.MFA_TOKEN_MINUTES * 60)
+    return _code_step(await auth.check_password(session, body.email, body.password))
+
+
+@router.post("/resend-code")
+async def resend_code(body: ResendCodeRequest, session: SessionDep) -> MfaRequired:
+    return _code_step(await auth.send_code_again(session, body.mfa_token))
 
 
 @router.post("/verify-code")
 async def verify_code(
     body: VerifyCodeRequest, response: Response, session: SessionDep
 ) -> AccessToken:
-    return _send_tokens(response, await auth.check_code(session, body.mfa_token, body.code))
+    tokens = await auth.check_code(session, body.mfa_token, body.code, body.remember_me)
+    return _send_tokens(response, tokens)
 
 
 @router.post("/refresh")

@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request, status
 
 from app.api.deps import CompanyAdminDep, SessionDep
+from app.core.constants import UPLOAD_NAME_MAX_LENGTH
 from app.schemas.source import AddLinkRequest, SourceResponse
 from app.services import sources, storage
 
@@ -39,7 +40,7 @@ async def add_link(
 )
 async def upload_file(
     workspace_id: uuid.UUID,
-    file_name: Annotated[str, Query(min_length=1, max_length=1024)],
+    file_name: Annotated[str, Query(min_length=1, max_length=UPLOAD_NAME_MAX_LENGTH)],
     request: Request,
     user: CompanyAdminDep,
     session: SessionDep,

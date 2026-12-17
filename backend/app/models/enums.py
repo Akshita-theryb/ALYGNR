@@ -101,6 +101,12 @@ class StopReason(StrEnum):
     COMPLETE = "complete"
     SKIPPING = "skipping"
     STOPPED = "stopped"
+    MAX_ROUNDS = "max_rounds"
+
+
+class JobStatus(StrEnum):
+    RUNNING = "running"
+    FAILED = "failed"
 
 
 class QuestionStatus(StrEnum):

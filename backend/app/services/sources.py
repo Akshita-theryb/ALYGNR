@@ -9,13 +9,21 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.constants import FILE_NAME_MAX_LENGTH, LINK_PLATFORMS
 from app.models import Source, SourceContent
 from app.models.enums import SourceKind
 from app.services import storage
 from app.services.exceptions import InvalidInputError, NotFoundError, WorkflowError
 from app.services.workflow import lock_build_for_sources, record_activity
 
-MAX_FILE_NAME_LENGTH = 255
+
+def _link_type(host: str) -> str:
+    """Name the platform a link is on, such as LinkedIn, or "Website" for any other site."""
+    host = host.lower()
+    for label, domains in LINK_PLATFORMS:
+        if any(host == domain or host.endswith(f".{domain}") for domain in domains):
+            return label
+    return "Website"
 
 
 def _is_ip_address(host: str) -> bool:
@@ -53,7 +61,7 @@ def _clean_file_name(value: str) -> str:
     name = "".join(character for character in name if character.isprintable()).strip()
     if not name.strip("."):
         raise InvalidInputError("The file needs a name.")
-    if len(name) > MAX_FILE_NAME_LENGTH:
+    if len(name) > FILE_NAME_MAX_LENGTH:
         raise InvalidInputError("The file name is too long.")
     return name
 
@@ -91,11 +99,10 @@ async def add_link(
     if existing:
         raise WorkflowError("This link is already added.")
 
-    is_linkedin = host == "linkedin.com" or host.endswith(".linkedin.com")
     source = Source(
         workspace_id=workspace_id,
         kind=SourceKind.LINK,
-        type="LinkedIn" if is_linkedin else "Website",
+        type=_link_type(host),
         name=name,
         url=url,
         added_by=user_id,

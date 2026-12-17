@@ -1,5 +1,4 @@
 import asyncio
-import os
 import uuid
 
 import pytest
@@ -7,8 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.models import Role, User, UserWorkspaceRole, Workspace
+from tests.constants import EMAIL_DOMAIN, TEST_DATABASE_URL
 
-TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
 needs_database = pytest.mark.skipif(
     not TEST_DATABASE_URL, reason="Set TEST_DATABASE_URL to a migrated test database"
 )
@@ -33,7 +32,7 @@ def run_in_rollback(scenario):
 
 async def add_user(session, workspace, role_name, password_hash="not-a-real-hash"):
     user = User(
-        full_name="Test", email_id=f"{uuid.uuid4()}@example.com", password_hash=password_hash
+        full_name="Test", email_id=f"{uuid.uuid4()}@{EMAIL_DOMAIN}", password_hash=password_hash
     )
     session.add(user)
     await session.flush()

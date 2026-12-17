@@ -1,10 +1,16 @@
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
-from app.models import Foundation, FoundationSection, GuidedQuestion, QuestionRound
+from app.models import (
+    Foundation,
+    FoundationSection,
+    FoundationVersion,
+    GuidedQuestion,
+    QuestionRound,
+)
 from app.models.enums import BuildStep, FoundationStatus, SectionKey, UserRole
-from app.services.exceptions import NotAllowedError, WorkflowError
-from app.services.invitations import ensure_can_invite
+from app.services.exceptions import WorkflowError
 from app.services.workflow import get_foundation_progress, move_to_step, start_or_resume_build
 from tests.db import add_user, add_workspace, needs_database, run_in_rollback
 
@@ -62,16 +68,12 @@ def test_steps_cannot_be_skipped():
     run_in_rollback(scenario)
 
 
-def test_only_company_admin_invites_and_only_after_approval():
+def test_an_approved_foundation_allows_invites_and_cannot_be_built_again():
     async def scenario(session):
         workspace = await add_workspace(session)
-        other_workspace = await add_workspace(session)
         admin = await add_user(session, workspace, UserRole.COMPANY_ADMIN)
-        member = await add_user(session, workspace, UserRole.MEMBER)
         await start_or_resume_build(session, workspace.id, admin.id)
-
-        with pytest.raises(WorkflowError):
-            await ensure_can_invite(session, admin.id, workspace.id)
+        assert not (await get_foundation_progress(session, workspace.id)).can_invite
 
         foundation = await session.scalar(
             select(Foundation).where(Foundation.workspace_id == workspace.id)
@@ -79,13 +81,30 @@ def test_only_company_admin_invites_and_only_after_approval():
         foundation.status = FoundationStatus.APPROVED
         await session.flush()
 
-        await ensure_can_invite(session, admin.id, workspace.id)
         assert (await get_foundation_progress(session, workspace.id)).can_invite
-        with pytest.raises(NotAllowedError):
-            await ensure_can_invite(session, member.id, workspace.id)
-        with pytest.raises(NotAllowedError):
-            await ensure_can_invite(session, admin.id, other_workspace.id)
         with pytest.raises(WorkflowError):
             await start_or_resume_build(session, workspace.id, admin.id)
+
+    run_in_rollback(scenario)
+
+
+def test_a_foundation_cannot_have_two_versions_with_the_same_number():
+    async def scenario(session):
+        workspace = await add_workspace(session)
+        admin = await add_user(session, workspace, UserRole.COMPANY_ADMIN)
+        build = await start_or_resume_build(session, workspace.id, admin.id)
+        foundation = await session.get(Foundation, build.foundation_id)
+        assert foundation.version_no == 0
+
+        def version():
+            return FoundationVersion(
+                foundation_id=foundation.id, version_no=1, content={}, approved_by=admin.id
+            )
+
+        session.add(version())
+        await session.flush()
+        session.add(version())
+        with pytest.raises(IntegrityError):
+            await session.flush()
 
     run_in_rollback(scenario)

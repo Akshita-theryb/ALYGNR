@@ -14,6 +14,10 @@ class AccountLockedError(Exception):
     """Too many wrong attempts."""
 
 
+class TooManyRequestsError(Exception):
+    """The user asked again too soon or too often."""
+
+
 class InvalidInputError(Exception):
     """The link or file cannot be used."""
 

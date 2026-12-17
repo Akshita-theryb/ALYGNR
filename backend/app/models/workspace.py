@@ -1,11 +1,10 @@
-from sqlalchemy import String, true
+from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.base import Base, CreatedAtMixin, UUIDMixin
+from app.db.base import Base, CreatedAtMixin, SoftDeleteMixin, UpdatedAtMixin, UUIDMixin
 
 
-class Workspace(UUIDMixin, CreatedAtMixin, Base):
+class Workspace(UUIDMixin, CreatedAtMixin, UpdatedAtMixin, SoftDeleteMixin, Base):
     __tablename__ = "workspaces"
 
     name: Mapped[str] = mapped_column(String(255))
-    is_active: Mapped[bool] = mapped_column(server_default=true())

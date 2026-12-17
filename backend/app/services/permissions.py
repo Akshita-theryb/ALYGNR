@@ -18,8 +18,8 @@ async def is_company_admin(
             UserWorkspaceRole.user_id == user_id,
             UserWorkspaceRole.workspace_id == workspace_id,
             Role.name == UserRole.COMPANY_ADMIN,
-            Role.is_active,
-            Workspace.is_active,
+            Role.is_usable,
+            Workspace.is_usable,
         )
     )
     return found is not None

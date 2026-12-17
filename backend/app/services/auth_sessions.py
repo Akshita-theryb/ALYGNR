@@ -7,6 +7,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.constants import REFRESH_REUSE_GRACE
 from app.core.security import (
     create_access_token,
     create_refresh_secret,
@@ -16,14 +17,13 @@ from app.core.security import (
 from app.models import AuthSession, User
 from app.services.exceptions import InvalidCredentialsError
 
-REUSE_GRACE = timedelta(seconds=30)
-
 
 @dataclass
 class SessionTokens:
     access_token: str
     refresh_token: str
     refresh_expires_at: datetime
+    remember_me: bool
 
 
 def _issue_tokens(auth_session: AuthSession, secret: str) -> SessionTokens:
@@ -31,7 +31,17 @@ def _issue_tokens(auth_session: AuthSession, secret: str) -> SessionTokens:
         access_token=create_access_token(auth_session.user_id, auth_session.id),
         refresh_token=f"{auth_session.id}.{secret}",
         refresh_expires_at=auth_session.expires_at,
+        remember_me=auth_session.remember_me,
     )
+
+
+def _expires_at(now: datetime, started_at: datetime, remember_me: bool) -> datetime:
+    """Unused sessions end after the idle limit, and every session ends at the maximum."""
+    if remember_me:
+        idle_limit = timedelta(days=settings.REFRESH_TOKEN_DAYS)
+    else:
+        idle_limit = timedelta(hours=settings.SHORT_SESSION_HOURS)
+    return min(now + idle_limit, started_at + timedelta(days=settings.SESSION_MAX_DAYS))
 
 
 def _split_refresh_token(token: str) -> tuple[uuid.UUID, str] | None:
@@ -42,7 +52,9 @@ def _split_refresh_token(token: str) -> tuple[uuid.UUID, str] | None:
         return None
 
 
-async def start_session(session: AsyncSession, user_id: uuid.UUID) -> SessionTokens:
+async def start_session(
+    session: AsyncSession, user_id: uuid.UUID, remember_me: bool = False
+) -> SessionTokens:
     """Create the session for a completed sign-in. The caller commits."""
     now = datetime.now(UTC)
     await session.execute(
@@ -52,7 +64,8 @@ async def start_session(session: AsyncSession, user_id: uuid.UUID) -> SessionTok
     auth_session = AuthSession(
         user_id=user_id,
         token_hash=hash_refresh_secret(secret),
-        expires_at=now + timedelta(days=settings.REFRESH_TOKEN_DAYS),
+        remember_me=remember_me,
+        expires_at=_expires_at(now, now, remember_me),
     )
     session.add(auth_session)
     await session.flush()
@@ -75,7 +88,7 @@ async def refresh_session(session: AsyncSession, refresh_token: str) -> SessionT
             AuthSession.id == session_id,
             AuthSession.revoked_at.is_(None),
             AuthSession.expires_at > now,
-            User.is_active,
+            User.is_usable,
         )
         .with_for_update(of=AuthSession)
     )
@@ -85,7 +98,7 @@ async def refresh_session(session: AsyncSession, refresh_token: str) -> SessionT
     if not hmac.compare_digest(token_hash, auth_session.token_hash):
         just_replaced = (
             token_hash == auth_session.previous_token_hash
-            and now - auth_session.refreshed_at < REUSE_GRACE
+            and now - auth_session.refreshed_at < REFRESH_REUSE_GRACE
         )
         if just_replaced:
             raise InvalidCredentialsError("This session was just refreshed. Please try again.")
@@ -97,10 +110,7 @@ async def refresh_session(session: AsyncSession, refresh_token: str) -> SessionT
     auth_session.previous_token_hash = auth_session.token_hash
     auth_session.token_hash = hash_refresh_secret(secret)
     auth_session.refreshed_at = now
-    auth_session.expires_at = min(
-        now + timedelta(days=settings.REFRESH_TOKEN_DAYS),
-        auth_session.created_at + timedelta(days=settings.SESSION_MAX_DAYS),
-    )
+    auth_session.expires_at = _expires_at(now, auth_session.created_at, auth_session.remember_me)
     await session.commit()
     return _issue_tokens(auth_session, secret)
 
@@ -142,7 +152,7 @@ async def get_user_from_access_token(session: AsyncSession, token: str) -> User:
             .join(AuthSession, AuthSession.user_id == User.id)
             .where(
                 User.id == user_id,
-                User.is_active,
+                User.is_usable,
                 AuthSession.id == session_id,
                 AuthSession.revoked_at.is_(None),
                 AuthSession.expires_at > datetime.now(UTC),

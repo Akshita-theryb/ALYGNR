@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.services import ollama
+from app.services.llm.provider import get_llm
 
 router = APIRouter()
 
@@ -10,7 +10,7 @@ async def health_check() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@router.get("/ollama")
-async def ollama_check() -> dict[str, str]:
-    await ollama.check_model()
+@router.get("/llm")
+async def llm_check() -> dict[str, str]:
+    await get_llm().check()
     return {"status": "ok"}

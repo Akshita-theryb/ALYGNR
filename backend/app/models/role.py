@@ -1,17 +1,16 @@
 import uuid
 
-from sqlalchemy import ForeignKey, String, Text, UniqueConstraint, true
+from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.base import Base, CreatedAtMixin, UpdatedAtMixin, UUIDMixin
+from app.db.base import Base, CreatedAtMixin, SoftDeleteMixin, UpdatedAtMixin, UUIDMixin
 
 
-class Role(UUIDMixin, CreatedAtMixin, UpdatedAtMixin, Base):
+class Role(UUIDMixin, CreatedAtMixin, UpdatedAtMixin, SoftDeleteMixin, Base):
     __tablename__ = "roles"
 
     name: Mapped[str] = mapped_column(String(50), unique=True)
     description: Mapped[str | None] = mapped_column(Text)
-    is_active: Mapped[bool] = mapped_column(server_default=true())
 
 
 class UserWorkspaceRole(UUIDMixin, Base):

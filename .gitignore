@@ -246,3 +246,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+backend/docs/
+backend/AGENTS.md
+backend/implementation_plan.md

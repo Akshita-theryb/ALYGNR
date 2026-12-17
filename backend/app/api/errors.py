@@ -10,6 +10,7 @@ from app.services.exceptions import (
     InvalidInputError,
     NotAllowedError,
     NotFoundError,
+    TooManyRequestsError,
     WorkflowError,
 )
 
@@ -19,8 +20,9 @@ STATUS_CODES = {
     NotAllowedError: status.HTTP_403_FORBIDDEN,
     NotFoundError: status.HTTP_404_NOT_FOUND,
     WorkflowError: status.HTTP_409_CONFLICT,
-    FileTooLargeError: 413,
+    FileTooLargeError: status.HTTP_413_CONTENT_TOO_LARGE,
     AccountLockedError: status.HTTP_429_TOO_MANY_REQUESTS,
+    TooManyRequestsError: status.HTTP_429_TOO_MANY_REQUESTS,
     AIServiceError: status.HTTP_503_SERVICE_UNAVAILABLE,
 }
 

@@ -3,11 +3,12 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.constants import URL_MAX_LENGTH
 from app.models.enums import SourceKind, SourceStatus
 
 
 class AddLinkRequest(BaseModel):
-    url: str = Field(min_length=1, max_length=2048)
+    url: str = Field(min_length=1, max_length=URL_MAX_LENGTH)
 
 
 class SourceResponse(BaseModel):
@@ -21,4 +22,7 @@ class SourceResponse(BaseModel):
     mime_type: str | None
     size_bytes: int | None
     status: SourceStatus
+    read_summary: str | None
+    error_message: str | None
+    last_read_at: datetime | None
     added_at: datetime

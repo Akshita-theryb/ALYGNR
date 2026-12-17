@@ -6,27 +6,29 @@ from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.security import (
-    create_mfa_token,
-    hash_password,
-    read_mfa_token,
-    verify_mfa_code,
-    verify_password,
-)
+from app.core.security import hash_password, read_mfa_token, verify_password
 from app.models import Role, User, UserWorkspaceRole, Workspace
 from app.models.enums import UserRole
 from app.schemas.auth import CurrentUser, Membership
 from app.services.auth_sessions import SessionTokens, start_session
 from app.services.exceptions import AccountLockedError, InvalidCredentialsError
+from app.services.login_codes import (
+    CodeSent,
+    code_matches,
+    find_open_code,
+    issue_code,
+    resend_code,
+)
 from app.services.workflow import get_foundation_progress
 
 _UNKNOWN_USER_HASH = hash_password("unknown-user")
+_SIGN_IN_EXPIRED = "Your sign-in expired. Please sign in again."
 
 
 async def _get_user_for_update(
     session: AsyncSession, condition: ColumnElement[bool]
 ) -> User | None:
-    return await session.scalar(select(User).where(condition, User.is_active).with_for_update())
+    return await session.scalar(select(User).where(condition, User.is_usable).with_for_update())
 
 
 def _locked_error() -> AccountLockedError:
@@ -56,8 +58,8 @@ async def _record_failure(session: AsyncSession, user: User, message: str) -> No
     raise InvalidCredentialsError(message)
 
 
-async def check_password(session: AsyncSession, email: str, password: str) -> str:
-    """Step 1: check the password and return a short-lived token for the code step."""
+async def check_password(session: AsyncSession, email: str, password: str) -> CodeSent:
+    """Step 1: check the password and create the code for step 2."""
     message = "The email or password is wrong."
     user = await _get_user_for_update(session, User.email_id == email)
     if user is None:
@@ -67,23 +69,45 @@ async def check_password(session: AsyncSession, email: str, password: str) -> st
     _check_lock(user)
     if not await asyncio.to_thread(verify_password, password, user.password_hash):
         await _record_failure(session, user, message)
+    sent = await issue_code(session, user.id)
     await session.commit()
-    return create_mfa_token(user.id)
+    return sent
 
 
-async def check_code(session: AsyncSession, mfa_token: str, code: str) -> SessionTokens:
-    """Step 2: check the 6-digit code and sign the user in."""
-    user_id = read_mfa_token(mfa_token)
-    user = await _get_user_for_update(session, User.id == user_id) if user_id else None
+async def _user_for_code_step(session: AsyncSession, mfa_token: str) -> tuple[User, uuid.UUID]:
+    """Return the locked user and the id of their code, or refuse an expired sign-in."""
+    ids = read_mfa_token(mfa_token)
+    user = await _get_user_for_update(session, User.id == ids[0]) if ids else None
     if user is None:
-        raise InvalidCredentialsError("Your sign-in expired. Please sign in again.")
-
+        raise InvalidCredentialsError(_SIGN_IN_EXPIRED)
     _check_lock(user)
-    if not verify_mfa_code(code):
+    return user, ids[1]
+
+
+async def send_code_again(session: AsyncSession, mfa_token: str) -> CodeSent:
+    user, code_id = await _user_for_code_step(session, mfa_token)
+    login_code = await find_open_code(session, user.id, code_id)
+    if login_code is None:
+        raise InvalidCredentialsError(_SIGN_IN_EXPIRED)
+    sent = resend_code(login_code)
+    await session.commit()
+    return sent
+
+
+async def check_code(
+    session: AsyncSession, mfa_token: str, code: str, remember_me: bool
+) -> SessionTokens:
+    """Step 2: check the 6-digit code and sign the user in. Each code works once."""
+    user, code_id = await _user_for_code_step(session, mfa_token)
+    login_code = await find_open_code(session, user.id, code_id)
+    if login_code is None:
+        raise InvalidCredentialsError(_SIGN_IN_EXPIRED)
+    if not code_matches(login_code, code):
         await _record_failure(session, user, "That code is not right.")
+    login_code.used_at = datetime.now(UTC)
     user.fail_count = 0
     user.last_login_at = datetime.now(UTC)
-    tokens = await start_session(session, user.id)
+    tokens = await start_session(session, user.id, remember_me)
     await session.commit()
     return tokens
 
@@ -95,8 +119,8 @@ async def describe_user(session: AsyncSession, user: User) -> CurrentUser:
         .outerjoin(Workspace, Workspace.id == UserWorkspaceRole.workspace_id)
         .where(
             UserWorkspaceRole.user_id == user.id,
-            Role.is_active,
-            or_(UserWorkspaceRole.workspace_id.is_(None), Workspace.is_active),
+            Role.is_usable,
+            or_(UserWorkspaceRole.workspace_id.is_(None), Workspace.is_usable),
         )
         .order_by(Workspace.name)
     )

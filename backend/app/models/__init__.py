@@ -8,8 +8,10 @@ from app.models.foundation import (
     FoundationItemLine,
     FoundationItemSource,
     FoundationSection,
+    FoundationVersion,
 )
 from app.models.foundation_build import FoundationBuild, GuidedQuestion, QuestionRound
+from app.models.login_code import LoginCode
 from app.models.role import Role, UserWorkspaceRole
 from app.models.source import Source, SourceContent
 from app.models.user import User
@@ -27,7 +29,9 @@ __all__ = [
     "FoundationItemLine",
     "FoundationItemSource",
     "FoundationSection",
+    "FoundationVersion",
     "GuidedQuestion",
+    "LoginCode",
     "QuestionRound",
     "Role",
     "Source",

@@ -8,6 +8,7 @@ from app.models.enums import BuildStep, UserRole
 from app.services.auth_sessions import start_session
 from app.services.workflow import move_to_step
 from tests.api.client import run_api
+from tests.constants import MAX_SOURCES
 from tests.db import add_user, add_workspace, needs_database
 
 pytestmark = needs_database
@@ -147,7 +148,7 @@ def test_sources_can_change_only_during_the_first_step(upload_dir, monkeypatch):
         link = (await add_link(api, base, "example.com")).json()
         assert (await upload(api, base, b"x")).status_code == 409
 
-        monkeypatch.setattr(settings, "MAX_SOURCES", 50)
+        monkeypatch.setattr(settings, "MAX_SOURCES", MAX_SOURCES)
         build = await session.scalar(select(FoundationBuild))
         move_to_step(build, BuildStep.ANALYSIS)
         await session.flush()
@@ -176,5 +177,22 @@ def test_only_admins_of_the_company_can_use_it(upload_dir):
         del api.headers["Authorization"]
         assert (await upload(api, base, b"x")).status_code == 401
         assert saved_files(upload_dir) == []
+
+    run_api("/workspaces", scenario)
+
+
+def test_a_new_link_waits_to_be_read_and_names_the_platform():
+    async def scenario(api, session):
+        base, _ = await sign_in(api, session)
+        await api.post(f"{base}/foundation/build")
+
+        website = (await add_link(api, base, "acme.com")).json()
+        instagram = (await add_link(api, base, "instagram.com/acme")).json()
+        linkedin = (await add_link(api, base, "in.linkedin.com/company/acme")).json()
+
+        types = [website["type"], instagram["type"], linkedin["type"]]
+        assert types == ["Website", "Instagram", "LinkedIn"]
+        assert website["status"] == "pending"
+        assert website["read_summary"] is None and website["error_message"] is None
 
     run_api("/workspaces", scenario)

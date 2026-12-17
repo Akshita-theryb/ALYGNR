@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, CreatedAtMixin, UUIDMixin, pg_enum
-from app.models.enums import BuildStatus, BuildStep, QuestionStatus, StopReason
+from app.models.enums import BuildStatus, BuildStep, JobStatus, QuestionStatus, StopReason
 
 
 class FoundationBuild(UUIDMixin, Base):
@@ -44,6 +44,8 @@ class FoundationBuild(UUIDMixin, Base):
         pg_enum(BuildStep, "build_step"), server_default=BuildStep.SOURCES.value
     )
     stop_reason: Mapped[StopReason | None] = mapped_column(pg_enum(StopReason, "stop_reason"))
+    job_status: Mapped[JobStatus | None] = mapped_column(pg_enum(JobStatus, "job_status"))
+    job_error: Mapped[str | None] = mapped_column(Text)
     score_start: Mapped[int | None] = mapped_column(SmallInteger)
     score_end: Mapped[int | None] = mapped_column(SmallInteger)
     started_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -76,6 +78,7 @@ class GuidedQuestion(UUIDMixin, Base):
     )
     position: Mapped[int] = mapped_column(SmallInteger)
     question: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
     options: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     multi_select: Mapped[bool] = mapped_column(server_default=false())
     is_permission: Mapped[bool] = mapped_column(server_default=false())
