@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Company Websearch Agent · Serper API</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">WS</div>
+        <div>
+          <h1>Company Websearch Agent</h1>
+          <p class="subtitle">Serper.dev Search API · Website &amp; Social URL Extractor</p>
+        </div>
+      </div>
+      <div class="status-pill" id="envStatusPill">Checking API config…</div>
+    </header>
+
+    <main class="main-grid">
+      <!-- Left Column: Manual Form & History -->
+      <aside class="sidebar">
+        <section class="card">
+          <div class="card-header">
+            <h2>Manual Form</h2>
+            <span class="tag tag-blue">Input</span>
+          </div>
+
+          <form id="searchForm" novalidate>
+            <div class="field">
+              <label for="companyName">Company Name <span class="req">*</span></label>
+              <input
+                id="companyName"
+                name="company_name"
+                type="text"
+                placeholder="e.g. Blue Bottle Coffee"
+                required
+                autocomplete="organization"
+              />
+            </div>
+
+            <div class="field">
+              <label for="city">City</label>
+              <input
+                id="city"
+                name="city"
+                type="text"
+                placeholder="e.g. San Francisco"
+                autocomplete="address-level2"
+              />
+            </div>
+
+            <div class="field">
+              <div class="label-row">
+                <label for="email">Email</label>
+                <span class="hint">Optional · pinpoints domain</span>
+              </div>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                placeholder="e.g. hello@company.ai"
+                autocomplete="email"
+              />
+            </div>
+
+            <div class="field">
+              <label for="mode">Query Strategy</label>
+              <select id="mode" name="mode">
+                <option value="single" selected>
+                  Single API Call (1 Serper call + Regex website extract · 1 credit)
+                </option>
+                <option value="fast">
+                  Fast (2 queries · 2 credits)
+                </option>
+                <option value="comprehensive">
+                  Comprehensive (5 targeted queries · 5 credits)
+                </option>
+              </select>
+            </div>
+
+            <div class="field api-key-box">
+              <div class="label-row">
+                <label for="apiKey">Serper API Key</label>
+                <span class="hint" id="apiKeyHint">Optional if set in .env</span>
+              </div>
+              <div class="input-with-btn">
+                <input
+                  id="apiKey"
+                  name="api_key"
+                  type="password"
+                  placeholder="Paste X-API-KEY from serper.dev"
+                  autocomplete="off"
+                />
+                <button type="button" class="btn-ghost btn-sm" id="toggleKeyBtn">Show</button>
+              </div>
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="demoMode" name="demo_mode" />
+              <span>Demo Mode <small>(simulate Serper API offline)</small></span>
+            </label>
+
+            <button type="submit" class="btn-primary" id="submitBtn">
+              <span id="submitBtnText">Search &amp; Extract URLs</span>
+            </button>
+          </form>
+
+          <div class="error-banner hidden" id="errorBanner" role="alert"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>Recent Searches</h2>
+            <button type="button" class="btn-ghost btn-sm" id="clearHistoryBtn">Clear</button>
+          </div>
+          <div id="historyList" class="history-list">
+            <p class="muted">No searches run in this browser yet.</p>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Right Column: Display Output & Top Results -->
+      <section class="results-column">
+        <div class="card empty-state" id="emptyState">
+          <div class="empty-icon">🔎</div>
+          <h2>Ready to search</h2>
+          <p>
+            Enter a <strong>Company Name</strong> and <strong>City</strong> in the Manual Form to
+            query the Serper Search API via <code>Websearch.py</code> and extract the company’s
+            Website, Instagram, Facebook, X, and LinkedIn URLs.
+          </p>
+          <div class="quick-examples">
+            <button type="button" class="chip" data-company="Stripe" data-city="San Francisco">
+              Try: Stripe · San Francisco
+            </button>
+            <button type="button" class="chip" data-company="Zomato" data-city="Gurugram">
+              Try: Zomato · Gurugram
+            </button>
+            <button type="button" class="chip" data-company="Anthropic" data-city="San Francisco">
+              Try: Anthropic · San Francisco
+            </button>
+          </div>
+        </div>
+
+        <div id="resultsContainer" class="hidden">
+          <!-- Summary & Exports -->
+          <section class="card">
+            <div class="summary-top">
+              <div>
+                <div class="badge-row">
+                  <span class="tag tag-green" id="resultModeBadge">Serper Live</span>
+                  <span class="tag tag-neutral" id="creditsBadge">0 credits</span>
+                </div>
+                <h2 id="resultHeading">Company Name</h2>
+                <p class="muted" id="resultSubheading">City</p>
+              </div>
+              <div class="export-actions">
+                <button type="button" class="btn-secondary btn-sm" id="copyJsonBtn">Copy JSON</button>
+                <button type="button" class="btn-secondary btn-sm" id="downloadJsonBtn">JSON</button>
+                <button type="button" class="btn-secondary btn-sm" id="downloadCsvBtn">CSV</button>
+              </div>
+            </div>
+
+            <div id="demoNotice" class="demo-notice hidden">
+              Demo Mode is enabled — showing simulated placeholder URLs, not real Google results. Uncheck <strong>Demo Mode</strong> and enter your Serper API key to extract real websites.
+            </div>
+
+            <div class="urls-grid" id="urlsGrid"></div>
+          </section>
+
+          <!-- Top Results & Queries Inspector -->
+          <section class="card">
+            <div class="tabs-header">
+              <div class="tabs" role="tablist">
+                <button type="button" class="tab-btn active" data-tab="topResultsPanel">
+                  Top Results <span class="count-pill" id="topResultsCount">0</span>
+                </button>
+                <button type="button" class="tab-btn" data-tab="queriesPanel">
+                  Queries Executed <span class="count-pill" id="queriesCount">0</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="topResultsPanel" class="tab-panel">
+              <div id="topResultsList" class="top-results-list"></div>
+            </div>
+
+            <div id="queriesPanel" class="tab-panel hidden">
+              <div id="queriesList" class="queries-list"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
