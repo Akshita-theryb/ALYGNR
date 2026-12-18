@@ -1,0 +1,18 @@
+﻿# Local PostgreSQL with the pgvector extension, for PGVECTOR_ENABLED=true.
+# Start:  docker compose up -d      Stop:  docker compose down      (the data is kept in the pgdata volume)
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: pdf-agent-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pdf_agent
+    ports:
+      - "127.0.0.1:5433:5432"  # only reachable from this PC; 5433 so it does not clash with another PostgreSQL on 5432
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  pgdata:

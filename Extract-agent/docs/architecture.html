@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Document Reader Agent architecture</title>
+<meta name="claude:search" content="Architecture diagram of a document reader agent: files are read with Docling and OCR, summarised page by page by a local Ollama model with evidences, embedded and stored in Pinecone and PostgreSQL with pgvector, then used to answer questions and build a marketing foundation. A white page with one large flow diagram on a pale green band, followed by step-by-step sections, storage and settings tables, and measured timings. Also known as a system overview, data flow diagram or RAG pipeline map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e6f2ec);--mute:light-dark(#555b66,#9db4aa);--mist:light-dark(#eafaf2,#0c2118);--panel:light-dark(#fff,#0a1a12);--line:light-dark(#c9d3ce,#2a443a);--green:#00a862;--db:light-dark(#d4f5e5,#0f3a28)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px);max-width:22ch}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}
+h3{font-size:19px;font-weight:500;margin-bottom:6px}
+p{margin:0 0 10px;max-width:70ch}
+code{font-size:14px;background:var(--mist);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+header .in>p{font-size:18px;color:var(--mute);margin-top:14px}
+nav{display:flex;gap:8px;margin-top:20px;overflow-x:auto;padding-bottom:4px}
+nav a{flex:none;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:8px 14px;font-size:14px}
+nav a:hover,nav a:focus-visible{border-color:var(--green);outline:none}
+.hero{background:var(--mist)}
+figure{margin:0}
+.scroll{overflow-x:auto}
+svg.map{display:block;width:100%;min-width:900px;height:auto;color:var(--ink)}
+figcaption{margin-top:14px;color:var(--mute);font-size:15px;max-width:90ch}
+svg .bx{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+svg .db{fill:var(--db);stroke:var(--green);stroke-width:2}
+svg .app{fill:var(--ink)}
+svg .t{font:700 16px "Space Grotesk",Inter,sans-serif;fill:var(--ink)}
+svg .s{font:12.5px Inter,sans-serif;fill:var(--ink)}
+svg .m{font:12px Inter,sans-serif;fill:var(--mute)}
+svg .w{font:13px Inter,sans-serif;fill:var(--bg)}
+svg .wt{font:700 15px "Space Grotesk",Inter,sans-serif;fill:var(--bg)}
+svg .a{fill:none;stroke:currentColor;stroke-width:1.6}
+svg .d{fill:none;stroke:var(--green);stroke-width:2;stroke-dasharray:6 5}
+svg .l{font:600 11.5px Inter,sans-serif;fill:var(--ink)}
+svg .lg{font:600 12px Inter,sans-serif;fill:var(--green)}
+.steps{display:grid;gap:0}
+.step{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:8px 32px;padding:20px 0;border-top:1px solid var(--line)}
+.step h3{color:var(--ink)}
+.step .f{color:var(--mute);font-size:14px}
+.step ul{margin:0;padding-left:20px;max-width:75ch}
+.step li{margin-bottom:4px}
+@media(max-width:700px){.step{grid-template-columns:minmax(0,1fr)}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card ol{margin:8px 0 0;padding-left:20px}
+.card li{margin-bottom:6px}
+.green{background:var(--green);color:#fff}
+.green h2,.green p{color:#fff}
+.green code{background:rgba(255,255,255,.18);color:#fff}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+.flow span{background:#fff;color:#0b0b10;border-radius:8px;padding:10px 14px;font-weight:600;font-size:15px}
+.flow b{font-size:20px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+.bars{display:grid;gap:12px;margin-top:8px}
+.bar{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:6px 16px;align-items:center}
+.bar .tr{background:var(--mist);border-radius:6px;height:30px;position:relative}
+.bar .fl{background:var(--green);height:100%;border-radius:6px;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-weight:600;font-size:14px;white-space:nowrap}
+.bar .fl.out{justify-content:flex-start;padding-left:calc(100% + 8px);color:var(--ink)}
+@media(max-width:700px){.bar{grid-template-columns:minmax(0,1fr)}}
+.note{color:var(--mute);font-size:14px}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:24px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+  <div class="in">
+    <h1>How the Document Reader Agent works</h1>
+    <p>Any document is read into pages, summarised page by page with evidences, embedded, and stored in Pinecone and PostgreSQL. From there you ask questions, build a marketing foundation and manage what is stored.</p>
+    <nav class="scroll" aria-label="Sections">
+      <a href="#process">Processing a document</a>
+      <a href="#foundation">Marketing foundation</a>
+      <a href="#ask">Asking questions</a>
+      <a href="#storage">Where data is kept</a>
+      <a href="#settings">Switches</a>
+      <a href="#timing">Timing</a>
+      <a href="#files">Code files</a>
+    </nav>
+  </div>
+</header>
+
+<section class="band hero">
+  <div class="in">
+    <figure>
+      <div class="scroll">
+      <svg class="map" viewBox="0 0 1340 625" role="img" aria-label="Files are read into labelled pages, summarised with evidences by Ollama, chunked and embedded, and written to both Pinecone and PostgreSQL; questions search one of the databases, the marketing foundation is built from the saved evidences, and Manage deletes from everywhere.">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+          <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#00a862"/></marker>
+        </defs>
+
+        <!-- the app -->
+        <rect class="app" x="20" y="18" width="1300" height="54" rx="10"/>
+        <text class="wt" x="40" y="50">Streamlit app · app.py</text>
+        <text class="w" x="250" y="50">Sidebar: models, databases, OCR flag, status  ·  Tabs: Upload &amp; process, Page summaries, Marketing foundation, Ask the documents, Manage documents</text>
+
+        <path class="a" d="M140 72V118" marker-end="url(#ar)"/><text class="l" x="148" y="100">upload</text>
+        <path class="a" d="M1225 72V118" marker-end="url(#ar)"/><text class="l" x="1233" y="100">question</text>
+
+        <!-- 1 read -->
+        <rect class="bx" x="20" y="120" width="240" height="190" rx="10"/>
+        <text class="t" x="36" y="148">1  Read</text>
+        <text class="m" x="36" y="167">document_reader.py</text>
+        <text class="s" x="36" y="194">Docling: text, tables, chart</text>
+        <text class="s" x="36" y="212">data, speaker notes</text>
+        <text class="s" x="36" y="236">OCR: RapidOCR on this PC, or a</text>
+        <text class="s" x="36" y="254">vision model on a server</text>
+        <text class="s" x="36" y="278">Second check adds lines</text>
+        <text class="s" x="36" y="296">Docling missed (PyMuPDF)</text>
+
+        <path class="a" d="M260 215H308" marker-end="url(#ar)"/><text class="l" x="284" y="207" text-anchor="middle">pages</text>
+
+        <!-- 2 summarise -->
+        <rect class="bx" x="310" y="120" width="240" height="190" rx="10"/>
+        <text class="t" x="326" y="148">2  Summarise</text>
+        <text class="m" x="326" y="167">pipeline.py · llm.py · Ollama</text>
+        <text class="s" x="326" y="194">One LLM call per page gives a</text>
+        <text class="s" x="326" y="212">summary + up to 10 evidences</text>
+        <text class="s" x="326" y="236">Each evidence quote is checked</text>
+        <text class="s" x="326" y="254">against the page text</text>
+        <text class="s" x="326" y="278">Saved after every page, so a</text>
+        <text class="s" x="326" y="296">stopped run resumes</text>
+
+        <path class="a" d="M550 215H598" marker-end="url(#ar)"/><text class="l" x="574" y="207" text-anchor="middle">summary</text>
+
+        <!-- 3 chunk + embed -->
+        <rect class="bx" x="600" y="120" width="210" height="190" rx="10"/>
+        <text class="t" x="616" y="148">3  Chunk + embed</text>
+        <text class="m" x="616" y="167">chunker.py · llm.py</text>
+        <text class="s" x="616" y="194">Summary split into chunks</text>
+        <text class="s" x="616" y="212">of 800 characters,</text>
+        <text class="s" x="616" y="230">150 overlapping</text>
+        <text class="s" x="616" y="254">nomic-embed-text turns</text>
+        <text class="s" x="616" y="272">each chunk into 768</text>
+        <text class="s" x="616" y="290">numbers</text>
+
+        <path class="a" d="M810 215H858" marker-end="url(#ar)"/><text class="l" x="834" y="207" text-anchor="middle">vectors</text>
+
+        <!-- vector databases -->
+        <rect class="bx" x="860" y="120" width="220" height="190" rx="10"/>
+        <text class="t" x="876" y="148">Vector databases</text>
+        <text class="m" x="876" y="167">same ids, written to both</text>
+        <rect class="db" x="874" y="180" width="192" height="54" rx="8"/>
+        <text class="s" x="888" y="203" font-weight="600">Pinecone (cloud)</text>
+        <text class="m" x="888" y="222">namespace pdf-agent</text>
+        <rect class="db" x="874" y="244" width="192" height="54" rx="8"/>
+        <text class="s" x="888" y="267" font-weight="600">PostgreSQL + pgvector</text>
+        <text class="m" x="888" y="286">Docker, port 5433</text>
+
+        <path class="a" d="M1080 215H1128" marker-end="url(#ar)"/><text class="l" x="1104" y="207" text-anchor="middle">search</text>
+
+        <!-- 4 ask -->
+        <rect class="bx" x="1130" y="120" width="190" height="190" rx="10"/>
+        <text class="t" x="1146" y="148">4  Ask</text>
+        <text class="m" x="1146" y="167">Ask the documents tab</text>
+        <text class="s" x="1146" y="194">Question → embedding</text>
+        <text class="s" x="1146" y="212">Closest chunks from</text>
+        <text class="s" x="1146" y="230">one database</text>
+        <text class="s" x="1146" y="248">(SEARCH_BACKEND)</text>
+        <text class="s" x="1146" y="272">Ollama answers, citing</text>
+        <text class="s" x="1146" y="290">“file, slide 3”</text>
+
+        <!-- to disk -->
+        <path class="a" d="M110 310V398" marker-end="url(#ar)"/><text class="l" x="118" y="372">page text</text>
+        <path class="a" d="M500 310V398" marker-end="url(#ar)"/><text class="l" x="392" y="378" text-anchor="middle">summary + evidences</text>
+
+        <!-- direct to foundation -->
+        <path class="d" d="M230 310V346H720V398" marker-end="url(#ag)"/>
+        <text class="lg" x="522" y="338">Direct to foundation: skips steps 2–4</text>
+
+        <!-- disk -->
+        <rect class="bx" x="20" y="400" width="530" height="205" rx="10"/>
+        <text class="t" x="36" y="428">Saved on this PC · data/</text>
+        <text class="s" x="36" y="456"><tspan font-weight="600">documents.json</tspan> — every document, its status and databases</text>
+        <text class="s" x="36" y="480"><tspan font-weight="600">cache/&lt;id&gt;.json</tspan> — per page: summary, evidences, stores</text>
+        <text class="s" x="36" y="504"><tspan font-weight="600">foundation/&lt;id&gt;.pages.json</tspan> — page text and labels</text>
+        <text class="s" x="36" y="528"><tspan font-weight="600">…findings.json</tspan> — facts from pages read in batches</text>
+        <text class="s" x="36" y="552"><tspan font-weight="600">…result.json</tspan> — a finished marketing foundation</text>
+        <text class="s" x="36" y="576"><tspan font-weight="600">…audience.json</tspan> — the AI's B2B / B2C decision</text>
+
+        <path class="a" d="M550 505H598" marker-end="url(#ar)"/><text class="l" x="574" y="497" text-anchor="middle">reads</text>
+
+        <!-- 5 foundation -->
+        <rect class="bx" x="600" y="400" width="480" height="205" rx="10"/>
+        <text class="t" x="616" y="428">5  Marketing foundation</text>
+        <text class="m" x="616" y="447">foundation.py · audience.py · Marketing foundation tab</text>
+        <rect class="bx" x="616" y="466" width="124" height="122" rx="8"/>
+        <text class="s" x="628" y="490" font-weight="600">Who buys?</text>
+        <text class="s" x="628" y="512">Detect with AI,</text>
+        <text class="s" x="628" y="530">or choose B2B</text>
+        <text class="s" x="628" y="548">or B2C by hand</text>
+        <path class="a" d="M740 527H762" marker-end="url(#ar)"/>
+        <rect class="bx" x="764" y="466" width="150" height="122" rx="8"/>
+        <text class="s" x="776" y="490" font-weight="600">Facts</text>
+        <text class="s" x="776" y="512">Saved evidences;</text>
+        <text class="s" x="776" y="530">pages without them</text>
+        <text class="s" x="776" y="548">are read in batches</text>
+        <path class="a" d="M914 527H936" marker-end="url(#ar)"/>
+        <rect class="bx" x="938" y="466" width="128" height="122" rx="8"/>
+        <text class="s" x="950" y="490" font-weight="600">12 sections</text>
+        <text class="s" x="950" y="512">Each entry keeps</text>
+        <text class="s" x="950" y="530">its quote and</text>
+        <text class="s" x="950" y="548">source</text>
+        <text class="s" x="950" y="572">Markdown, JSON</text>
+
+        <!-- 6 manage -->
+        <rect class="bx" x="1130" y="400" width="190" height="205" rx="10"/>
+        <text class="t" x="1146" y="428">6  Manage</text>
+        <text class="m" x="1146" y="447">Manage documents tab</text>
+        <text class="s" x="1146" y="474">Delete one, several or all:</text>
+        <text class="s" x="1146" y="492">vectors in every database,</text>
+        <text class="s" x="1146" y="510">summaries, page text,</text>
+        <text class="s" x="1146" y="528">foundations</text>
+        <text class="s" x="1146" y="554">Copy older documents</text>
+        <text class="s" x="1146" y="572">into PostgreSQL</text>
+
+        <path class="a" d="M1190 400V352H970V312" marker-end="url(#ar)"/>
+        <text class="l" x="1080" y="344" text-anchor="middle">deletes, copies</text>
+      </svg>
+      </div>
+      <figcaption>Every page goes through steps 1 to 3 once and is written to both vector databases with the same ids. Questions search one of them. The foundation is built from the evidences saved in step 2, and only pages without evidences are read again. The dashed path is the faster “Direct to foundation” option, which keeps only the page text.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="process">
+  <div class="in">
+    <h2>Processing a document: four steps, one page at a time</h2>
+    <p>Pressing <b>Process document</b> runs <code>ingest_document</code> in <code>pipeline.py</code>. Each page is finished and saved before the next starts, so an interrupted run picks up at the first unfinished page.</p>
+    <div class="steps">
+      <div class="step">
+        <div><h3>Read</h3><div class="f">document_reader.py</div></div>
+        <ul>
+          <li>Docling turns the file into labelled pages: a PDF page, a slide, a sheet (long sheets split into parts of about 6,000 characters with the header repeated), an image, or part of a longer text.</li>
+          <li>Tables become Markdown tables. PowerPoint charts give their data, and speaker notes are kept.</li>
+          <li>Scans and text in pictures are read with OCR: RapidOCR on this PC, or with <code>OCR_ON_SERVER=true</code> a vision model on another Ollama server. After a failure or a 120-second timeout, RapidOCR reads the rest of that document.</li>
+          <li>A second check with PyMuPDF adds lines that Docling missed. Optionally (<code>DESCRIBE_IMAGES</code>), a vision model describes pictures without text.</li>
+          <li>The page text is saved, so the same file is never read twice.</li>
+        </ul>
+      </div>
+      <div class="step">
+        <div><h3>Summarise</h3><div class="f">pipeline.py · llm.py</div></div>
+        <ul>
+          <li>One Ollama call per page returns JSON: a summary and up to 10 evidences, each with a foundation section, a finding and a quote.</li>
+          <li>Each quote is checked against the page; <code>verified</code> says whether it is there word for word.</li>
+          <li>If the JSON is unusable, a plain summary is written and the page has no evidences. The foundation then reads that page itself.</li>
+          <li>Pages with less than 20 characters are skipped.</li>
+        </ul>
+      </div>
+      <div class="step">
+        <div><h3>Chunk and embed</h3><div class="f">chunker.py · llm.py</div></div>
+        <ul>
+          <li>The summary is split into sentence-aligned chunks of about 800 characters, overlapping by 150.</li>
+          <li><code>nomic-embed-text</code> turns each chunk into a vector of 768 numbers.</li>
+        </ul>
+      </div>
+      <div class="step">
+        <div><h3>Store</h3><div class="f">vector_store.py · pg_store.py</div></div>
+        <ul>
+          <li>Each vector gets the id <code>&lt;doc_id&gt;-p&lt;page&gt;-c&lt;chunk&gt;</code> and the metadata doc_id, file_name, page, label, chunk_index, total_chunks and text.</li>
+          <li>It is written to Pinecone and, with <code>PGVECTOR_ENABLED=true</code>, to the PostgreSQL table <code>pdf_chunks</code>, using the same ids.</li>
+          <li>The page records which databases hold it (<code>stores</code>). While PostgreSQL is on, processing waits until both databases are connected.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band hero" id="foundation">
+  <div class="in">
+    <h2>Two ways to a marketing foundation</h2>
+    <div class="two">
+      <div class="card">
+        <h3>Full pipeline (default)</h3>
+        <ol>
+          <li>Process each document (steps 1–4 above).</li>
+          <li>In <b>Marketing foundation</b>, select the company's documents.</li>
+          <li>Choose who it sells to, or let the AI detect it.</li>
+          <li>The saved evidences are used directly. Only pages without evidences are read again, in batches of about 8,000 characters.</li>
+          <li>Each of the 12 sections is written from those facts; an entry without a source is dropped.</li>
+        </ol>
+        <p class="note" style="margin-top:10px">You also get page summaries and questions.</p>
+      </div>
+      <div class="card">
+        <h3>Direct to foundation</h3>
+        <ol>
+          <li>Tick <b>Direct to foundation</b> and upload all the company's documents.</li>
+          <li>Each file is read (step 1); nothing is summarised, embedded or stored in a database.</li>
+          <li>The AI detects B2B or B2C, or you choose.</li>
+          <li>The page text is read in batches, and the 12 sections are written.</li>
+        </ol>
+        <p class="note" style="margin-top:10px">Faster, but no summaries and no questions for those documents.</p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:32px">Who buys: detected by AI, or chosen by you</h3>
+    <p><code>audience.py</code> sends up to 6 pages per document (about 12,000 characters in all, the original text) to the LLM in one call. It answers with B2B or B2C, a confidence, whether the company sells to both, who pays, and 2–4 reasons with quotes. Quotes are checked against the documents, and a “high” answer with no quote found becomes “medium”. The answer is saved per set of documents, so it is asked once. Choosing B2B or B2C by hand overrides it.</p>
+  </div>
+</section>
+
+<section class="band green" id="ask">
+  <div class="in">
+    <h2>Asking a question</h2>
+    <div class="flow" aria-label="Question flow">
+      <span>Your question</span><b>→</b><span>nomic-embed-text</span><b>→</b><span>2–20 closest chunks</span><b>→</b><span>Ollama writes the answer</span><b>→</b><span>Sources with scores</span>
+    </div>
+    <p>The chunks come from the database set in <b>Answer questions from</b> (<code>SEARCH_BACKEND</code>): Pinecone or PostgreSQL. Both hold the same vectors. You can search all documents or one. The answer streams in and cites places such as “deck.pptx, slide 3”; the Sources list shows each chunk and its similarity score.</p>
+  </div>
+</section>
+
+<section class="band" id="storage">
+  <div class="in">
+    <h2>Where data is kept, and what a delete removes</h2>
+    <p>Deleting a document in <b>Manage documents</b> removes it from every row below. The databases are cleaned first; if one is not connected, nothing is deleted, so no old vectors keep turning up in answers.</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Where</th><th>What</th><th>Written by</th></tr></thead>
+      <tbody>
+        <tr><td>Pinecone, namespace <code>pdf-agent</code></td><td>Summary chunks with embeddings and metadata</td><td>Store step</td></tr>
+        <tr><td>PostgreSQL table <code>pdf_chunks</code></td><td>The same chunks, ids and metadata, with an HNSW cosine index</td><td>Store step, or <b>Copy to all databases</b></td></tr>
+        <tr><td><code>data/documents.json</code></td><td>Every document: file name, pages, status, flow, databases</td><td>Processing and the direct flow</td></tr>
+        <tr><td><code>data/cache/&lt;id&gt;.json</code></td><td>Per page: summary, evidences, label, chunks, stores</td><td>Summarise and store steps</td></tr>
+        <tr><td><code>data/foundation/&lt;id&gt;.pages.json</code></td><td>The page text and labels</td><td>Read step</td></tr>
+        <tr><td><code>data/foundation/…findings.json</code></td><td>Facts from pages read in batches, cached per batch</td><td>Foundation</td></tr>
+        <tr><td><code>data/foundation/…result.json</code></td><td>A finished marketing foundation</td><td>Foundation</td></tr>
+        <tr><td><code>data/foundation/…audience.json</code></td><td>The AI's B2B / B2C decision and reasons</td><td>Detect with AI</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band hero" id="settings">
+  <div class="in">
+    <h2>Switches that change the flow</h2>
+    <p>Set in <code>.env</code>; most can also be changed in the app's sidebar.</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Setting</th><th>Default</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td><code>OLLAMA_LLM_MODEL</code></td><td>llama3.1</td><td>Writes summaries, evidences, the B2B / B2C decision, the foundation and answers</td></tr>
+        <tr><td><code>OLLAMA_EMBED_MODEL</code></td><td>nomic-embed-text</td><td>Turns chunks and questions into vectors</td></tr>
+        <tr><td><code>PGVECTOR_ENABLED</code></td><td>false</td><td>Also store every vector in PostgreSQL</td></tr>
+        <tr><td><code>SEARCH_BACKEND</code></td><td>pinecone</td><td>Which database answers questions</td></tr>
+        <tr><td><code>OCR_ON_SERVER</code></td><td>false</td><td>OCR with a vision model on another Ollama server instead of RapidOCR</td></tr>
+        <tr><td><code>OCR_TIMEOUT</code></td><td>120</td><td>Seconds per image before falling back to RapidOCR</td></tr>
+        <tr><td><code>DESCRIBE_IMAGES</code></td><td>false</td><td>Describe pictures without text (about a minute each)</td></tr>
+        <tr><td><code>CHUNK_SIZE</code>, <code>CHUNK_OVERLAP</code></td><td>800, 150</td><td>Chunk length and overlap in characters</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="timing">
+  <div class="in">
+    <h2>Where the time goes</h2>
+    <p>Measured on this project's laptop (RTX 3050 with 4 GB). The LLM steps dominate, because the models do not fit on the GPU: <code>qwen3.8:27b</code> needs 17 GB and runs about 97% on the CPU.</p>
+    <div class="bars" id="bars"></div>
+    <p class="note" style="margin-top:14px">Seconds per call. Not measured: a summary with <code>qwen3.8:27b</code>, which is expected to be slower than llama3.1. llama3.1 has since been removed from this PC.</p>
+  </div>
+</section>
+
+<section class="band hero" id="files">
+  <div class="in">
+    <h2>Code files</h2>
+    <div class="scroll">
+    <table>
+      <thead><tr><th>File</th><th>Role</th></tr></thead>
+      <tbody id="mods"></tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+  const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const times = [
+    ['B2B / B2C decision, 4-page brochure (qwen3.8:27b)', 161],
+    ['Summary + evidences, one page (llama3.1)', 126],
+    ['B2B / B2C decision, 2-page document (qwen3.8:27b)', 80],
+    ['Plain summary, one page (llama3.1)', 74],
+    ['OCR on the server, one picture (slowest seen)', 38],
+    ['Scanned PDF with local RapidOCR', 26.5],
+    ['OCR on the server, one picture (fastest seen)', 17],
+    ['One image with local RapidOCR', 5]
+  ];
+  const max = 161;
+  document.getElementById('bars').innerHTML = times.map(([label, s]) => {
+    const w = Math.max(s / max * 100, 3);
+    return `<div class="bar"><div>${esc(label)}</div><div class="tr"><div class="fl${w < 18 ? ' out' : ''}" style="width:${w}%">${s} s</div></div></div>`;
+  }).join('');
+
+  const mods = [
+    ['app.py', 'Streamlit interface: sidebar settings and status, and the five tabs'],
+    ['pdf_agent/document_reader.py', 'Reads any supported file into labelled pages with Docling, OCR and the second check'],
+    ['pdf_agent/pipeline.py', 'Processing page by page, resuming, retrieval, the direct flow, copying to new databases, deleting'],
+    ['pdf_agent/llm.py', 'Ollama calls: summary with evidences, JSON answers, embeddings, streamed answers; OCR on a server'],
+    ['pdf_agent/chunker.py', 'Splits summaries into overlapping, sentence-aligned chunks'],
+    ['pdf_agent/vector_store.py', 'Pinecone store, and VectorStores, which writes to every database and searches one'],
+    ['pdf_agent/pg_store.py', 'The same store on PostgreSQL with pgvector'],
+    ['pdf_agent/foundation.py', 'The 12 foundation sections, evidence checks and extraction'],
+    ['pdf_agent/audience.py', 'Decides B2B or B2C from the documents with the LLM'],
+    ['pdf_agent/pdf_loader.py', 'The Page record and the document id (a hash of the file)'],
+    ['pdf_agent/config.py', 'Settings read from .env'],
+    ['docker-compose.yml', 'Local PostgreSQL 17 with pgvector on port 5433'],
+    ['pipeline_walkthrough.ipynb', 'Runs every step on the files in inputs/ and shows the output of each']
+  ];
+  document.getElementById('mods').innerHTML = mods.map(([f, r]) => `<tr><td><code>${esc(f)}</code></td><td>${esc(r)}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>

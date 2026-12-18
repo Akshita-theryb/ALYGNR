@@ -1,0 +1,7 @@
+# Look of the app. Streamlit reads this file at start-up; restart the app after changing it.
+[theme]
+base = "light"                       # light theme even when the browser or Windows is set to dark mode
+backgroundColor = "#FFFFFF"          # white page
+secondaryBackgroundColor = "#F4F6F9" # very light grey for the sidebar, inputs and expanders, so they stand out
+textColor = "#1F2933"
+primaryColor = "#2563EB"             # blue buttons, ticks and progress bars
